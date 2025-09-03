@@ -1,36 +1,95 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+要件定義書（ドラフト）
 
-## Getting Started
+1. 背景と目的
 
-First, run the development server:
+社内検証用として、イラスト素材をアップロードし、Amazon Bedrock（Titan Image Generator v2）を利用して「ジャンプ」「ダッシュ」などの差分画像を生成できるアプリケーションを開発する。
+将来的には外部公開も視野に入れるが、当面は低コスト・低工数でPoCを進める。
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+⸻
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+2. 想定利用
+	•	利用者：社内メンバー（10〜20名程度）
+	•	想定利用シーン：アップロードしたイラストの差分ポーズ生成（簡易な検証用途）
+	•	想定同時アクセス：少数（負荷分散は考慮外）
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+⸻
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+3. 機能要件
 
-## Learn More
+3.1 ユーザー機能
+	1.	イラストアップロード
+	•	png / jpeg 対応
+	•	最大 10MB/枚
+	•	複数選択は不要、1枚ずつアップロード
+	2.	差分生成リクエスト
+	•	アップロード画面で「ジャンプ」「ダッシュ」などの差分種別を選択
+	•	Titan Image Generator v2 に対し、元画像と選択内容を入力プロンプトとして送信
+	•	解像度は固定で 512px
+	3.	進捗確認
+	•	「生成中…」のインジケータを表示
+	•	10〜30秒程度で完了（理想は10秒）
+	4.	結果ダウンロード
+	•	生成結果をWeb上で表示
+	•	ダウンロードボタンでpng形式で取得
 
-To learn more about Next.js, take a look at the following resources:
+⸻
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+3.2 管理・その他機能
+	•	認証機能：なし（社内利用のみ）
+	•	履歴機能：なし（生成結果は都度保存のみ）
+	•	保存ポリシー：
+	•	生成結果はS3に保存
+	•	自動削除はしない（最小工数のため）
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+⸻
 
-## Deploy on Vercel
+4. 非機能要件
+	•	パフォーマンス：
+	•	生成処理の応答時間は目安10〜30秒
+	•	セキュリティ：
+	•	社内利用前提につき最低限
+	•	HTTPS配信は前提
+	•	認証・利用規約は考慮外
+	•	コスト：
+	•	最小コストを優先
+	•	サーバーレス構成（S3 + Lambda + Bedrock）
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+⸻
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+5. システム構成
+
+5.1 アーキテクチャ概要
+	•	フロントエンド：Next.js（SPA）
+	•	API：API Gateway + Lambda
+	•	ストレージ：S3（アップロード・生成結果）
+	•	生成処理：Lambda → Amazon Bedrock (Titan Image Generator v2)
+	•	配信：CloudFront（ダウンロード配布）
+	•	オーケストレーション：Lambda直接呼び出し（Step FunctionsはPoC段階では不要）
+
+5.2 処理フロー
+	1.	Webからイラストアップロード（S3へ）
+	2.	差分種別を選択してリクエスト
+	3.	LambdaがBedrockに処理依頼
+	4.	差分画像をS3に保存
+	5.	フロントからダウンロード
+
+⸻
+
+6. 画面要件
+	1.	アップロード画面
+	•	ファイル選択（png/jpeg）
+	•	差分種別のプルダウン選択（ジャンプ / ダッシュ など）
+	•	「生成開始」ボタン
+	2.	生成進捗画面
+	•	スピナー等で「生成中」を表示
+	3.	結果表示画面
+	•	生成結果プレビュー
+	•	「ダウンロード」ボタン
+
+⸻
+
+7. 今後の拡張を見据えた検討事項（将来対応）
+	•	ユーザー認証（Cognito）
+	•	履歴機能（DynamoDB + マイページUI）
+	•	外部公開時のプライバシーポリシー対応
+	•	モデル切替（Stability / Nova Canvas 追加）
